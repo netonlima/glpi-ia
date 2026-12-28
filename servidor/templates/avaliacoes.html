@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avaliações – Assistente de chamados</title>
+<style>
+  :root { --fundo:#f5f6f8; --cartao:#fff; --texto:#1f2329; --suave:#6b7280; --borda:#e3e6ea;
+          --destaque:#2563eb; --balao:#e8efff; --bom:#15803d; --ruim:#b91c1c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI", system-ui, sans-serif; background:var(--fundo); color:var(--texto); }
+  header { background:var(--cartao); border-bottom:1px solid var(--borda); }
+  .barra, main { max-width:1000px; margin:0 auto; padding:14px 20px; }
+  .barra { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+  h1 { font-size:1.15rem; margin:0; }
+  a { color:var(--destaque); text-decoration:none; }
+  button { font:inherit; border:0; border-radius:8px; cursor:pointer; padding:7px 14px; }
+  .primario { background:var(--destaque); color:#fff; }
+  .secundario { background:transparent; border:1px solid var(--borda); color:var(--texto); }
+  .perigo { background:transparent; border:1px solid #fecaca; color:var(--ruim); }
+  button:disabled { opacity:.5; cursor:default; }
+  .numeros { display:flex; gap:12px; flex-wrap:wrap; margin:6px 0 16px; }
+  .numero { background:var(--cartao); border:1px solid var(--borda); border-radius:10px; padding:10px 14px; min-width:150px; }
+  .numero b { display:block; font-size:1.4rem; }
+  .numero span { color:var(--suave); font-size:.8rem; }
+  table.semanas { border-collapse:collapse; font-size:.85rem; background:var(--cartao); margin-bottom:16px; }
+  table.semanas th, table.semanas td { border:1px solid var(--borda); padding:4px 10px; text-align:center; }
+  nav.filtros { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; }
+  nav.filtros a { padding:6px 12px; border-radius:20px; border:1px solid var(--borda); background:var(--cartao); color:var(--texto); font-size:.88rem; }
+  nav.filtros a.ativo { background:var(--destaque); color:#fff; border-color:var(--destaque); }
+  .item { background:var(--cartao); border:1px solid var(--borda); border-radius:10px; padding:14px 16px; margin-bottom:12px; }
+  .item:target { outline:2px solid var(--destaque); }
+  .cab { display:flex; gap:10px; align-items:center; flex-wrap:wrap; color:var(--suave); font-size:.82rem; }
+  .nota { font-size:1.1rem; }
+  .selo { font-size:.72rem; padding:1px 8px; border-radius:10px; background:#e0e7ff; color:#3730a3; }
+  .selo.inv { background:#fef3c7; color:#92400e; }
+  .selo.ok { background:#dcfce7; color:#166534; }
+  .rotulo { font-size:.72rem; text-transform:uppercase; letter-spacing:.04em; color:var(--suave); margin-top:10px; }
+  .texto { white-space:pre-wrap; line-height:1.45; font-size:.92rem; }
+  .pergunta { font-weight:600; margin-top:6px; white-space:pre-wrap; }
+  .correcao { background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:8px 10px; }
+  details { margin-top:8px; font-size:.88rem; }
+  details summary { cursor:pointer; color:var(--suave); }
+  .conversa div { margin:4px 0; white-space:pre-wrap; }
+  .conversa .u { color:#1e3a8a; }
+  form.validar { margin-top:12px; border-top:1px dashed var(--borda); padding-top:10px; display:flex; flex-direction:column; gap:6px; }
+  form.validar input, form.validar textarea { font:inherit; padding:8px 10px; border:1px solid var(--borda); border-radius:8px; width:100%; }
+  form.validar textarea { min-height:120px; resize:vertical; }
+  .acoes { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .dica { color:var(--suave); font-size:.8rem; }
+  .erro { color:var(--ruim); font-size:.85rem; }
+  .vazio { color:var(--suave); text-align:center; padding:40px; }
+  .login { max-width:360px; margin:80px auto; background:var(--cartao); border:1px solid var(--borda); border-radius:12px; padding:22px; }
+  .login input { width:100%; font:inherit; padding:9px 11px; border:1px solid var(--borda); border-radius:8px; margin:10px 0; }
+</style>
+</head>
+<body>
+<header>
+  <div class="barra">
+    <div><h1>Avaliações das respostas</h1></div>
+    <div class="acoes">
+      <a href="./">Voltar ao chat</a>
+      {% if not entrar and com_senha %}
+      <form method="post" action="avaliacoes/sair"><button class="secundario" type="submit">Sair</button></form>
+      {% endif %}
+    </div>
+  </div>
+</header>
+
+{% if entrar %}
+<form class="login" method="post">
+  <b>Senha de revisão</b>
+  <div class="dica">A página de avaliações é protegida por senha.</div>
+  <input type="password" name="senha" autofocus autocomplete="current-password">
+  {% if senha_incorreta %}<div class="erro">Senha incorreta. Confira a senha de revisão (em <code>config.ini</code>, seção <code>[avaliacoes]</code>).</div>{% endif %}
+  <button class="primario" type="submit">Entrar</button>
+</form>
+{% else %}
+<main>
+  <div class="numeros">
+    <div class="numero"><b>{{ numeros.acerto_30d if numeros.acerto_30d is not none else "–" }}{% if numeros.acerto_30d is not none %}%{% endif %}</b><span>respostas com 👍 (últimos 30 dias)</span></div>
+    <div class="numero"><b>{{ numeros.positivas_30d }} / {{ numeros.negativas_30d }}</b><span>👍 / 👎 nos últimos 30 dias</span></div>
+    <div class="numero"><b>{{ numeros.por_filtro.revisar }}</b><span>👎 aguardando revisão</span></div>
+    <div class="numero"><b>{{ numeros.por_filtro.validadas }}</b><span>respostas validadas na busca</span></div>
+  </div>
+  {% if numeros.semanas %}
+  <table class="semanas">
+    <tr><th>Semana (início)</th>{% for s in numeros.semanas %}<td>{{ s.semana[8:10] }}/{{ s.semana[5:7] }}</td>{% endfor %}</tr>
+    <tr><th>👍 / 👎</th>{% for s in numeros.semanas %}<td>{{ s.positivas }} / {{ s.negativas }}</td>{% endfor %}</tr>
+    <tr><th>Acerto</th>{% for s in numeros.semanas %}<td>{{ s.acerto ~ "%" if s.acerto is not none else "–" }}</td>{% endfor %}</tr>
+  </table>
+  {% endif %}
+
+  <nav class="filtros">
+    {% for chave, (nome, _) in filtros.items() %}
+    <a href="?f={{ chave }}" class="{{ 'ativo' if chave == filtro }}">{{ nome }} ({{ numeros.por_filtro[chave] }})</a>
+    {% endfor %}
+  </nav>
+
+  {% for a in itens %}
+  <div class="item" id="a{{ a.id }}">
+    <div class="cab">
+      <span class="nota">{{ "👍" if a.nota == 1 else "👎" }}</span>
+      <span>nº {{ a.id }} · {{ a.criado_em[8:10] }}/{{ a.criado_em[5:7] }}/{{ a.criado_em[0:4] }} {{ a.criado_em[11:16] }}{% if a.origem and a.origem.startswith("GLPI") %} · {{ a.origem }}{% endif %}</span>
+      {% if a.modo == "inventario" %}<span class="selo inv">inventário / números</span>{% else %}<span class="selo">chamados e documentos</span>{% endif %}
+      {% if a.situacao == "aprovada" %}<span class="selo ok">validada em {{ a.revisado_em[8:10] }}/{{ a.revisado_em[5:7] }}/{{ a.revisado_em[0:4] }}</span>{% endif %}
+      {% if a.situacao == "arquivada" %}<span class="selo">arquivada</span>{% endif %}
+    </div>
+    <div class="pergunta">{{ a.pergunta }}</div>
+    {% if a.conversa|length > 2 %}
+    <details><summary>Conversa completa ({{ a.conversa|length }} mensagens)</summary>
+      <div class="conversa">{% for m in a.conversa %}<div class="{{ 'u' if m.role == 'user' }}"><b>{{ "Técnico" if m.role == "user" else "IA" }}:</b> {{ m.content }}</div>{% endfor %}</div>
+    </details>
+    {% endif %}
+    <div class="rotulo">Resposta da IA</div>
+    <div class="texto">{{ a.resposta|replace("**", "") }}</div>
+    {% if a.fontes %}
+    <details><summary>Referências usadas ({{ a.fontes|length }})</summary>
+      {% for f in a.fontes %}<div>{% if f.link %}<a href="{{ f.link }}" target="_blank">{{ f.referencia }} · {{ f.titulo }}</a>{% else %}{{ f.referencia }} · {{ f.titulo }}{% endif %}</div>{% endfor %}
+    </details>
+    {% endif %}
+    {% if a.correcao %}
+    <div class="rotulo">Correção do técnico</div>
+    <div class="texto correcao">{{ a.correcao }}</div>
+    {% endif %}
+    {% if a.situacao == "aprovada" %}
+    <div class="rotulo">Resposta validada (usada na busca)</div>
+    <div class="pergunta">{{ a.titulo_validado }}</div>
+    <div class="texto correcao">{{ a.texto_validado }}</div>
+    {% endif %}
+
+    {% if a.modo == "inventario" %}
+      <div class="acoes" style="margin-top:12px">
+        <span class="dica">Respostas de inventário e números de chamados não viram referência (os dados mudam a cada dia).
+          Se a IA errou aqui, anote o caso para ajustar as consultas.</span>
+        {% if a.situacao != "arquivada" %}<button class="secundario" data-arquivar="{{ a.id }}">Marcar como revisada</button>{% endif %}
+      </div>
+    {% else %}
+      <form class="validar" data-id="{{ a.id }}" {% if a.situacao == "aprovada" %}hidden{% endif %}>
+        <div class="dica">Para virar referência, escreva a pergunta como alguém faria e a resposta certa, completa e sem dados
+          sensíveis (senhas, dados pessoais): ela aparece para todos no chat.</div>
+        <input name="titulo" maxlength="300" value="{{ a.titulo_validado or a.pergunta }}" placeholder="Pergunta / problema">
+        <textarea name="texto" placeholder="Resposta validada">{{ a.texto_validado or a.correcao or (a.resposta if a.nota == 1 else "") }}</textarea>
+        <div class="acoes">
+          <button class="primario" type="submit">{{ "Salvar alterações" if a.situacao == "aprovada" else "Aprovar e usar nas respostas" }}</button>
+          {% if a.situacao in ("pendente", "ok") %}<button class="secundario" type="button" data-arquivar="{{ a.id }}">Arquivar sem usar</button>{% endif %}
+          <span class="erro"></span>
+        </div>
+      </form>
+      {% if a.situacao == "aprovada" %}
+      <div class="acoes" style="margin-top:10px">
+        <button class="secundario" type="button" data-editar="{{ a.id }}">Editar</button>
+        <button class="perigo" type="button" data-arquivar="{{ a.id }}" data-confirmar="1">Tirar da busca</button>
+      </div>
+      {% endif %}
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="vazio">Nada por aqui.</div>
+  {% endfor %}
+</main>
+
+<script>
+(function () {
+  async function acao(id, nome, dados) {
+    const resp = await fetch(`api/avaliacoes/${id}/${nome}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(dados || {}),
+    });
+    const json = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(json.erro || "HTTP " + resp.status);
+  }
+  document.querySelectorAll("form.validar").forEach((form) => form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const botao = form.querySelector("button[type=submit]"), erro = form.querySelector(".erro");
+    botao.disabled = true; erro.textContent = "Salvando e colocando na busca…";
+    try {
+      await acao(form.dataset.id, "aprovar", { titulo: form.titulo.value, texto: form.texto.value });
+      location.reload();
+    } catch (e) { erro.textContent = e.message; botao.disabled = false; }
+  }));
+  document.querySelectorAll("[data-arquivar]").forEach((b) => b.addEventListener("click", async () => {
+    if (b.dataset.confirmar && !confirm("Tirar esta resposta validada da busca? Ela deixa de ser usada pela IA.")) return;
+    b.disabled = true;
+    try { await acao(b.dataset.arquivar, "arquivar"); location.reload(); }
+    catch (e) { alert(e.message); b.disabled = false; }
+  }));
+  document.querySelectorAll("[data-editar]").forEach((b) => b.addEventListener("click", () => {
+    const form = document.querySelector(`form.validar[data-id="${b.dataset.editar}"]`);
+    form.hidden = false; b.remove(); form.titulo.focus();
+  }));
+})();
+</script>
+{% endif %}
+</body>
+</html>

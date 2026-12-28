@@ -1,0 +1,15 @@
+# segredos e dados: NUNCA publicar
+config.ini
+config.php
+credenciais*.json
+servidor/dados/
+servidor/logs/
+servidor/documentos/
+*.sqlite
+*.log
+
+# Python e Windows
+.venv/
+__pycache__/
+*.pyc
+*.lnk.backup

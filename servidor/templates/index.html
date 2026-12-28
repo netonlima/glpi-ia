@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assistente de chamados – TI</title>
+<style>
+  :root { --fundo:#f5f6f8; --cartao:#fff; --texto:#1f2329; --suave:#6b7280; --borda:#e3e6ea;
+          --destaque:#2563eb; --balao:#e8efff; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin:0; font-family:"Segoe UI", system-ui, sans-serif; background:var(--fundo); color:var(--texto);
+         display:flex; flex-direction:column; }
+  header { background:var(--cartao); border-bottom:1px solid var(--borda); }
+  .barra { max-width:900px; margin:0 auto; padding:14px 20px; display:flex; justify-content:space-between;
+           align-items:center; gap:12px; }
+  h1 { font-size:1.15rem; margin:0; }
+  .sub { color:var(--suave); font-size:.8rem; margin-top:2px; }
+  button { font:inherit; border:0; border-radius:8px; cursor:pointer; }
+  .secundario { background:transparent; border:1px solid var(--borda); padding:8px 14px; color:var(--texto); }
+  main { flex:1; overflow-y:auto; }
+  #conversa { max-width:900px; margin:0 auto; padding:20px 20px 10px; }
+  .boas-vindas { color:var(--suave); text-align:center; margin:60px auto; max-width:520px; line-height:1.5; }
+  .msg { margin:14px 0; display:flex; }
+  .msg.user { justify-content:flex-end; }
+  .msg.user .corpo { background:var(--balao); border-radius:14px 14px 4px 14px; padding:10px 14px;
+                     max-width:80%; white-space:pre-wrap; }
+  .msg.ia .corpo { background:var(--cartao); border:1px solid var(--borda); border-radius:14px 14px 14px 4px;
+                   padding:14px 16px; width:100%; }
+  .texto { white-space:pre-wrap; line-height:1.5; }
+  .texto a { color:var(--destaque); font-weight:600; text-decoration:none; }
+  .carregando { color:var(--suave); font-style:italic; }
+  details.fontes { margin-top:12px; border-top:1px solid var(--borda); padding-top:8px; }
+  details.fontes > summary { cursor:pointer; color:var(--suave); font-size:.85rem; }
+  .fonte { border:1px solid var(--borda); border-radius:8px; padding:10px 12px; margin-top:8px; font-size:.9rem; }
+  .fonte .topo { display:flex; justify-content:space-between; gap:10px; }
+  .fonte a { color:var(--destaque); font-weight:600; text-decoration:none; }
+  .fonte .nota, .fonte .meta { color:var(--suave); font-size:.8rem; }
+  .fonte .rotulo { font-size:.7rem; text-transform:uppercase; letter-spacing:.04em; color:var(--suave); margin-top:6px; }
+  .fonte .texto { font-size:.88rem; }
+  .selo { display:inline-block; font-size:.7rem; padding:1px 7px; border-radius:10px; background:#e0e7ff;
+          color:#3730a3; margin-left:6px; }
+  .selo.alerta { background:#fef3c7; color:#92400e; }
+  footer { background:var(--cartao); border-top:1px solid var(--borda); }
+  form { max-width:900px; margin:0 auto; padding:12px 20px 6px; display:flex; gap:8px; align-items:flex-end; }
+  textarea { flex:1; resize:none; font:inherit; padding:11px 14px; border:1px solid var(--borda); border-radius:10px;
+             max-height:160px; line-height:1.4; }
+  .enviar { background:var(--destaque); color:#fff; padding:11px 20px; }
+  .enviar:disabled { opacity:.5; cursor:default; }
+  .acoes-topo { display:flex; align-items:center; gap:14px; }
+  .link-suave { color:var(--suave); font-size:.85rem; text-decoration:none; }
+  .link-suave:hover { color:var(--destaque); }
+  .avaliar { margin-top:10px; display:flex; align-items:center; gap:6px; color:var(--suave); font-size:.82rem; flex-wrap:wrap; }
+  .avaliar button { background:transparent; border:1px solid var(--borda); padding:3px 9px; font-size:.95rem; }
+  .avaliar button.marcado { background:var(--balao); border-color:var(--destaque); }
+  .avaliar button:disabled { cursor:default; opacity:.6; }
+  .correcao { margin-top:8px; display:flex; flex-direction:column; gap:6px; }
+  .correcao textarea { font-size:.9rem; min-height:80px; resize:vertical; flex:none; }
+  .correcao .linha { display:flex; gap:8px; align-items:center; }
+  .correcao .enviar { padding:7px 14px; font-size:.88rem; }
+  .obrigado { color:#15803d; font-size:.82rem; margin-top:6px; }
+  .aviso { max-width:900px; margin:0 auto; padding:0 20px 10px; color:var(--suave); font-size:.78rem; }
+</style>
+</head>
+<body>
+<header>
+  <div class="barra">
+    <div>
+      <h1>Assistente de chamados – TI</h1>
+      <div class="sub">{{ status.chamados }} chamados · {{ status.artigos }} artigos · {{ status.arquivos }} documentos{% if status.validadas %} · {{ status.validadas }} respostas validadas{% endif %} · atualizado em {{ status.ultima_indexacao or "nunca" }}</div>
+    </div>
+    <div class="acoes-topo">
+      <a class="link-suave" href="avaliacoes" target="_blank">Avaliações</a>
+      <button type="button" class="secundario" id="nova">Nova conversa</button>
+    </div>
+  </div>
+</header>
+
+<main id="rolagem">
+  <div id="conversa">
+    <div class="boas-vindas" id="boas-vindas">
+      Descreva o problema como se estivesse falando com um colega.<br>
+      A cada mensagem, a IA procura chamados parecidos no GLPI e responde com base neles.
+      Depois é só continuar a conversa: "não resolveu", "e se der erro X?"…<br><br>
+      Para perguntar sobre outro assunto ou outro chamado, clique em <strong>Nova conversa</strong>.
+      Assim a IA não mistura com o que foi falado antes.<br><br>
+      Use 👍 ou 👎 em cada resposta: as correções aprovadas pela equipe passam a ser usadas nas próximas respostas.
+    </div>
+  </div>
+</main>
+
+<footer>
+  <form id="formulario">
+    <textarea id="entrada" rows="1" placeholder="Ex.: o que aconteceu, em qual equipamento/sistema e qual erro aparece" autofocus></textarea>
+    <button type="submit" class="enviar" id="enviar">Enviar</button>
+  </form>
+  <div class="aviso">A IA só conhece o que foi registrado em chamados anteriores, na base de conhecimento e no inventário do GLPI e nos documentos de processos.
+    Pode errar ou não ter a resposta: confira antes de aplicar.</div>
+</footer>
+
+<script>
+(function () {
+  const URL_GLPI = {{ url_glpi|tojson }};
+  const INICIAL = {{ inicial|tojson }};
+  const conversa = document.getElementById("conversa");
+  const rolagem = document.getElementById("rolagem");
+  const entrada = document.getElementById("entrada");
+  const botao = document.getElementById("enviar");
+  let historico = [];
+
+  function escapar(s) {
+    return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  // markdown simples: títulos, negrito, marcadores e links para chamados (#1234) e artigos (KB 12)
+  function renderizar(texto) {
+    return escapar(texto)
+      .replace(/^#{1,4}\s+(.+)$/gm, "<strong>$1</strong>")
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/^\s*[-*]\s+/gm, "• ")
+      .replace(/(^|[^\w&])#(\d{1,7})\b/g,
+        (m, antes, id) => `${antes}<a href="${URL_GLPI}/front/ticket.form.php?id=${id}" target="_blank">#${id}</a>`)
+      .replace(/\bKB\s?(\d{1,7})\b/g,
+        (m, id) => `<a href="${URL_GLPI}/front/knowbaseitem.form.php?id=${id}" target="_blank">KB ${id}</a>`)
+      .replace(/(resposta validada) n[ºo°.]*\s?(\d{1,7})/gi,
+        (m, nome, id) => `<a href="avaliacoes?f=validadas#a${id}" target="_blank">${nome} nº ${id}</a>`);
+  }
+  function cartaoFonte(f) {
+    const selos = (f.palavras_chave ? '<span class="selo">palavras-chave</span>' : "") +
+                  (f.sem_solucao ? '<span class="selo alerta">sem solução registrada</span>' : "");
+    return `<div class="fonte">
+      <div class="topo"><a href="${escapar(f.link)}" target="_blank">${escapar(f.referencia)} · ${escapar(f.titulo)}</a>
+        ${f.similaridade != null ? `<span class="nota">${Math.round(f.similaridade * 100)}% parecido</span>` : ""}</div>
+      <div class="meta">${escapar(f.categoria || (f.tipo === "equipamento" ? "Sem usuário" : "Sem categoria"))}${f.data ? (f.tipo === "equipamento" ? " · inventário em " : f.tipo === "usuario" ? " · último acesso ao GLPI em " : " · ") + escapar(f.data) : ""}${selos}</div>
+      ${f.problema ? `<div class="rotulo">${f.tipo === "validada" ? "Pergunta" : "Problema"}</div><div class="texto">${escapar(f.problema)}</div>` : ""}
+      ${f.solucao ? `<div class="rotulo">${["equipamento", "usuario"].includes(f.tipo) ? "Detalhes" : f.tipo === "validada" ? "Resposta validada pela equipe" : f.tipo !== "chamado" ? "Conteúdo" : f.sem_solucao ? "Acompanhamentos" : "Solução"}</div><div class="texto">${escapar(f.solucao)}</div>` : ""}
+    </div>`;
+  }
+  function adicionar(papel, html) {
+    document.getElementById("boas-vindas")?.remove();
+    const div = document.createElement("div");
+    div.className = "msg " + papel;
+    div.innerHTML = `<div class="corpo">${html}</div>`;
+    conversa.appendChild(div);
+    rolagem.scrollTop = rolagem.scrollHeight;
+    return div.querySelector(".corpo");
+  }
+  function ocupado(sim) { botao.disabled = sim; entrada.disabled = sim; if (!sim) entrada.focus(); }
+
+  async function enviar(texto) {
+    texto = texto.trim();
+    if (!texto || botao.disabled) return;
+    adicionar("user", escapar(texto));
+    historico.push({ role: "user", content: texto });
+    const corpo = adicionar("ia", '<div class="texto"><span class="carregando">Procurando no GLPI e escrevendo a resposta…</span></div>');
+    const caixa = corpo.querySelector(".texto");
+    ocupado(true);
+    let resposta = "", fontes = null, modo = "chamados", falhou = false;
+    try {
+      const resp = await fetch("api/conversar", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mensagens: historico }),
+      });
+      if (!resp.ok) {
+        const erro = await resp.json().catch(() => ({}));
+        throw new Error(erro.erro || "HTTP " + resp.status);
+      }
+      const leitor = resp.body.getReader();
+      const decodificador = new TextDecoder();
+      let buffer = "";
+      for (;;) {
+        const { done, value } = await leitor.read();
+        if (done) break;
+        buffer += decodificador.decode(value, { stream: true });
+        if (fontes === null) {
+          const fim = buffer.indexOf("\n");
+          if (fim < 0) continue;
+          const cabecalho = JSON.parse(buffer.slice(0, fim));
+          fontes = cabecalho.fontes;
+          modo = cabecalho.modo || "chamados";
+          buffer = buffer.slice(fim + 1);
+        }
+        resposta = buffer;
+        if (resposta) caixa.innerHTML = renderizar(resposta);
+        rolagem.scrollTop = rolagem.scrollHeight;
+      }
+      if (!resposta.trim()) caixa.textContent = "A IA não retornou resposta.";
+      if (fontes && fontes.length) {
+        corpo.insertAdjacentHTML("beforeend",
+          `<details class="fontes"><summary>Referências consultadas (${fontes.length})</summary>${fontes.map(cartaoFonte).join("")}</details>`);
+      } else if (fontes) {
+        corpo.insertAdjacentHTML("beforeend", '<details class="fontes"><summary>Nenhuma referência encontrada</summary></details>');
+      }
+    } catch (e) {
+      caixa.textContent = "Não foi possível responder: " + e.message;
+      falhou = true;
+    }
+    if (resposta.trim()) {
+      historico.push({ role: "assistant", content: resposta.trim() });
+      if (!falhou && !resposta.includes("[Não foi possível gerar a resposta"))
+        barraAvaliacao(corpo, historico.slice(), fontes || [], modo);
+    } else historico.pop();  // tira a pergunta sem resposta, para poder tentar de novo
+    ocupado(false);
+  }
+
+  // 👍/👎 abaixo de cada resposta; no 👎, campo opcional para a resposta certa
+  function barraAvaliacao(corpo, conversaAvaliada, fontes, modo) {
+    const barra = document.createElement("div");
+    barra.className = "avaliar";
+    barra.innerHTML = 'Esta resposta ajudou? <button type="button" data-nota="1" title="Ajudou">👍</button>' +
+                      '<button type="button" data-nota="-1" title="Não ajudou">👎</button><span class="estado"></span>';
+    corpo.appendChild(barra);
+    const estado = barra.querySelector(".estado");
+    let id = null, painel = null;
+
+    async function enviarAvaliacao(dados) {
+      const resp = await fetch("api/avaliar", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(id ? { id, ...dados } : { ...dados, mensagens: conversaAvaliada, fontes, modo }),
+      });
+      const json = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(json.erro || "HTTP " + resp.status);
+      id = json.id;
+    }
+
+    barra.querySelectorAll("button[data-nota]").forEach((b) => b.addEventListener("click", async () => {
+      const nota = Number(b.dataset.nota);
+      try {
+        await enviarAvaliacao({ nota });
+      } catch (e) { estado.textContent = " Não foi possível registrar: " + e.message; return; }
+      barra.querySelectorAll("button[data-nota]").forEach((x) => x.classList.toggle("marcado", x === b));
+      estado.textContent = nota === 1 ? " Obrigado!" : "";
+      if (nota === -1 && !painel) {
+        painel = document.createElement("div");
+        painel.className = "correcao";
+        painel.innerHTML = `<label>O que estava errado? Se souber, escreva a resposta certa (opcional). Depois de aprovada
+            pela equipe, ela passa a ser usada nas próximas perguntas parecidas.</label>
+          <textarea placeholder="Ex.: o certo é reiniciar o serviço X no servidor Y e depois..."></textarea>
+          <div class="linha"><button type="button" class="enviar">Enviar correção</button><span class="msg-correcao"></span></div>`;
+        corpo.appendChild(painel);
+        painel.querySelector("button").addEventListener("click", async (ev) => {
+          const texto = painel.querySelector("textarea").value.trim();
+          if (!texto) { painel.querySelector("textarea").focus(); return; }
+          ev.target.disabled = true;
+          try {
+            await enviarAvaliacao({ nota: -1, correcao: texto });
+            painel.innerHTML = '<div class="obrigado">Correção enviada para revisão. Obrigado!</div>';
+          } catch (e) {
+            ev.target.disabled = false;
+            painel.querySelector(".msg-correcao").textContent = "Não foi possível enviar: " + e.message;
+          }
+        });
+        rolagem.scrollTop = rolagem.scrollHeight;
+      } else if (nota === 1 && painel) {
+        painel.remove(); painel = null;
+      }
+    }));
+  }
+
+  document.getElementById("formulario").addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const texto = entrada.value;
+    entrada.value = ""; entrada.style.height = "";
+    enviar(texto);
+  });
+  entrada.addEventListener("keydown", (ev) => {  // Enter envia; Shift+Enter quebra linha
+    if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); document.getElementById("formulario").requestSubmit(); }
+  });
+  entrada.addEventListener("input", () => { entrada.style.height = ""; entrada.style.height = entrada.scrollHeight + "px"; });
+  document.getElementById("nova").addEventListener("click", () => {
+    if (botao.disabled) return;
+    historico = [];
+    conversa.innerHTML = '<div class="boas-vindas" id="boas-vindas">Nova conversa. Descreva o problema.</div>';
+    entrada.focus();
+  });
+  if (INICIAL) enviar(INICIAL);
+})();
+</script>
+</body>
+</html>
